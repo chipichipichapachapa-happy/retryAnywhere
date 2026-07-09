@@ -1,5 +1,7 @@
 using Godot;
+using BaseLib.Config.UI;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Nodes.GodotExtensions;
@@ -12,16 +14,11 @@ public static class RunHistorySnapshotUi
 {
     private const string ButtonName = "RetryAnywhereSnapshotButton";
     private static readonly HashSet<NRunHistory> SelectionModeScreens = [];
-    private static readonly HashSet<NRunHistory> ButtonConnectedScreens = [];
 
     public static void Attach(NRunHistory screen, RunHistory history)
     {
-        Button button = GetOrCreateButton(screen);
-        button.Text = SelectionModeScreens.Contains(screen) ? "Cancel Snapshot Select" : "Retry from Snapshot";
-        if (ButtonConnectedScreens.Add(screen))
-        {
-            button.Pressed += () => ToggleSelectionMode(screen);
-        }
+        NConfigButton button = GetOrCreateButton(screen);
+        UpdateButtonText(button, screen);
         ApplyEntryState(screen, history);
     }
 
@@ -30,22 +27,30 @@ public static class RunHistorySnapshotUi
         entry.Connect(NClickableControl.SignalName.Released, Callable.From<NClickableControl>(_ => OnEntryReleased(entry)));
     }
 
-    private static Button GetOrCreateButton(NRunHistory screen)
+    private static NConfigButton GetOrCreateButton(NRunHistory screen)
     {
-        Button? existing = screen.GetNodeOrNull<Button>(ButtonName);
+        NConfigButton? existing = screen.GetNodeOrNull<NConfigButton>(ButtonName);
         if (existing != null)
         {
             return existing;
         }
 
-        Button button = new()
+        NConfigButton button = new()
         {
             Name = ButtonName,
-            Text = "Retry from Snapshot",
-            CustomMinimumSize = new Vector2(260f, 42f),
-            Position = new Vector2(36f, 36f),
+            CustomMinimumSize = new Vector2(300f, 62f),
+            AnchorLeft = 1f,
+            AnchorRight = 1f,
+            AnchorTop = 1f,
+            AnchorBottom = 1f,
+            OffsetLeft = -340f,
+            OffsetRight = -40f,
+            OffsetTop = -190f,
+            OffsetBottom = -128f,
             ZIndex = 100
         };
+        button.Initialize("select snapshot", () => ToggleSelectionMode(screen));
+        SetButtonText(button, screen);
         screen.AddChild(button);
         return button;
     }
@@ -63,9 +68,26 @@ public static class RunHistorySnapshotUi
             SelectionModeScreens.Remove(screen);
         }
 
-        Button button = GetOrCreateButton(screen);
-        button.Text = SelectionModeScreens.Contains(screen) ? "Cancel Snapshot Select" : "Retry from Snapshot";
+        NConfigButton button = GetOrCreateButton(screen);
+        UpdateButtonText(button, screen);
         ApplyEntryState(screen, history);
+    }
+
+    private static void UpdateButtonText(NConfigButton button, NRunHistory screen)
+    {
+        SetButtonText(button, screen);
+    }
+
+    private static void SetButtonText(NConfigButton button, NRunHistory screen)
+    {
+        bool selecting = SelectionModeScreens.Contains(screen);
+        Label? label = button.GetNodeOrNull<Label>("Label");
+        if (label != null)
+        {
+            label.Text = selecting ? "cancel" : "select snapshot";
+        }
+
+        button.SetColor(Color.FromHtml(selecting ? "#9f2f2f" : NConfigButton.DefaultColor));
     }
 
     private static void ApplyEntryState(NRunHistory screen, RunHistory history)
@@ -111,24 +133,21 @@ public static class RunHistorySnapshotUi
 
     private static void ShowRestoreConfirmation(NRunHistory screen, SnapshotMetadata snapshot)
     {
-        ConfirmationDialog dialog = new()
-        {
-            Title = "Restore snapshot",
-            DialogText = SaveManagerHasCurrentRun()
-                ? "Back up the current run save and restore this snapshot as Continue?"
-                : "Restore this snapshot as Continue?",
-            OkButtonText = "Restore",
-            CancelButtonText = "Cancel",
-            Exclusive = true
-        };
-        dialog.Confirmed += () =>
+        TaskHelper.RunSafely(ShowRestoreConfirmationAsync(screen, snapshot));
+    }
+
+    private static async Task ShowRestoreConfirmationAsync(NRunHistory screen, SnapshotMetadata snapshot)
+    {
+        string body = SaveManagerHasCurrentRun()
+            ? "restore_snapshot.body_with_backup"
+            : "restore_snapshot.body";
+        bool confirmed = await SnapshotPopupUi.ShowConfirmation("restore_snapshot.header", body);
+        if (confirmed)
         {
             SnapshotReplayManager.RestoreSnapshotAndRefreshMenu(snapshot);
             SelectionModeScreens.Remove(screen);
-            GetOrCreateButton(screen).Text = "Retry from Snapshot";
-        };
-        screen.AddChild(dialog);
-        dialog.PopupCentered();
+            UpdateButtonText(GetOrCreateButton(screen), screen);
+        }
     }
 
     private static bool SaveManagerHasCurrentRun()

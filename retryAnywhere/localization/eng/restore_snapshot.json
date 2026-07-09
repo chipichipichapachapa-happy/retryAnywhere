@@ -1,0 +1,9 @@
+{
+  "restore_snapshot.header": "Restore snapshot",
+  "restore_snapshot.body": "Restore this snapshot? Your current run will be replaced.",
+  "restore_snapshot.body_with_backup": "Restore this snapshot? Your current run will be saved as a backup snapshot first.",
+  "restore_snapshot.restore": "Restore",
+  "restore_snapshot.cancel": "Cancel",
+  "restore_snapshot.end_snapshot_replay_header": "End snapshot replay",
+  "restore_snapshot.end_snapshot_replay_body": "Restore the run that was active before this snapshot replay?"
+}

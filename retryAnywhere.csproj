@@ -38,7 +38,7 @@
         <PackageReference Include="Alchyr.Sts2.ModAnalyzers" Version="*"/>
         <!-- Generates a .pck file when building if only using simple assets. May not work on all setups. Uncomment to test. -->
         <!-- <PackageReference Include="BSchneppe.StS2.PckPacker" Version="0.1.1" PrivateAssets="All" /> -->
-        <AdditionalFiles Include="retryAnywhere/localization/**/*.json"/> <!-- Used by analyzer -->
+        <AdditionalFiles Include="retryAnywhere/localization/**/*.json"/>
     </ItemGroup>
 
     <ItemGroup>
@@ -58,6 +58,7 @@
         <None Include="retryAnywhere.json"/>
         <None Include="project.godot"/>
         <None Include="retryAnywhere/**"/>
+        <None Update="retryAnywhere/localization/**/*.json" CopyToOutputDirectory="PreserveNewest"/>
     </ItemGroup>
 
     <Target Name="CheckDependencyPaths">
@@ -95,6 +96,12 @@
         <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModsPath)$(MSBuildProjectName)/"/>
         <Copy SourceFiles="$(AssemblyName).json" DestinationFolder="$(ModsPath)$(MSBuildProjectName)/"/>
         <Copy SourceFiles="$(TargetDir)$(TargetName).pdb" DestinationFolder="$(ModsPath)$(MSBuildProjectName)/"/>
+        <ItemGroup>
+            <RetryAnywhereLocalization Include="retryAnywhere/localization/**/*.json"/>
+        </ItemGroup>
+        <Copy SourceFiles="@(RetryAnywhereLocalization)"
+              DestinationFiles="@(RetryAnywhereLocalization->'$(ModsPath)$(MSBuildProjectName)/localization/%(RecursiveDir)%(Filename)%(Extension)')"
+              SkipUnchangedFiles="true"/>
     </Target>
 
     <Target Name="CopyQuickPck" AfterTargets="PackPck" Condition="Exists('$(PckPackerOutputPath)') And '$(PckPackerSkipped)' != 'true'">

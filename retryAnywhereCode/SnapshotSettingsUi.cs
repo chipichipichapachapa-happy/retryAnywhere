@@ -1,4 +1,6 @@
 using Godot;
+using BaseLib.Config.UI;
+using MegaCrit.Sts2.Core.Helpers;
 
 namespace retryAnywhere.retryAnywhereCode;
 
@@ -8,37 +10,37 @@ public static class SnapshotSettingsUi
 
     public static void Attach(Control screen)
     {
-        Button button = screen.GetNodeOrNull<Button>(ButtonName) ?? CreateButton(screen);
+        NConfigButton button = screen.GetNodeOrNull<NConfigButton>(ButtonName) ?? CreateButton(screen);
         button.Visible = SnapshotReplayManager.IsSnapshotReplayActive;
     }
 
-    private static Button CreateButton(Control screen)
+    private static NConfigButton CreateButton(Control screen)
     {
-        Button button = new()
+        NConfigButton button = new()
         {
             Name = ButtonName,
-            Text = "End snapshot replay and restore original",
-            CustomMinimumSize = new Vector2(420f, 46f),
+            CustomMinimumSize = new Vector2(460f, 62f),
             Position = new Vector2(60f, 60f),
             ZIndex = 100
         };
-        button.Pressed += () => ShowConfirm(screen);
+        button.Initialize("End snapshot replay and restore original", ShowConfirm);
         screen.AddChild(button);
         return button;
     }
 
-    private static void ShowConfirm(Control owner)
+    private static void ShowConfirm()
     {
-        ConfirmationDialog dialog = new()
+        TaskHelper.RunSafely(ShowConfirmAsync());
+    }
+
+    private static async Task ShowConfirmAsync()
+    {
+        bool confirmed = await SnapshotPopupUi.ShowConfirmation(
+            "restore_snapshot.end_snapshot_replay_header",
+            "restore_snapshot.end_snapshot_replay_body");
+        if (confirmed)
         {
-            Title = "End snapshot replay",
-            DialogText = "Restore the run that was active before this snapshot replay?",
-            OkButtonText = "Restore",
-            CancelButtonText = "Cancel",
-            Exclusive = true
-        };
-        dialog.Confirmed += SnapshotReplayManager.EndSnapshotReplayAndRestoreOriginal;
-        owner.AddChild(dialog);
-        dialog.PopupCentered();
+            SnapshotReplayManager.EndSnapshotReplayAndRestoreOriginal();
+        }
     }
 }
