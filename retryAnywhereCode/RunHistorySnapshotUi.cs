@@ -1,5 +1,4 @@
 using Godot;
-using BaseLib.Config.UI;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Nodes;
@@ -12,13 +11,10 @@ namespace retryAnywhere.retryAnywhereCode;
 
 public static class RunHistorySnapshotUi
 {
-    private const string ButtonName = "RetryAnywhereSnapshotButton";
-    private static readonly HashSet<NRunHistory> SelectionModeScreens = [];
+    private static bool PopupActive;
 
     public static void Attach(NRunHistory screen, RunHistory history)
     {
-        NConfigButton button = GetOrCreateButton(screen);
-        UpdateButtonText(button, screen);
         ApplyEntryState(screen, history);
     }
 
@@ -27,85 +23,24 @@ public static class RunHistorySnapshotUi
         entry.Connect(NClickableControl.SignalName.Released, Callable.From<NClickableControl>(_ => OnEntryReleased(entry)));
     }
 
-    private static NConfigButton GetOrCreateButton(NRunHistory screen)
-    {
-        NConfigButton? existing = screen.GetNodeOrNull<NConfigButton>(ButtonName);
-        if (existing != null)
-        {
-            return existing;
-        }
-
-        NConfigButton button = new()
-        {
-            Name = ButtonName,
-            CustomMinimumSize = new Vector2(300f, 62f),
-            AnchorLeft = 1f,
-            AnchorRight = 1f,
-            AnchorTop = 1f,
-            AnchorBottom = 1f,
-            OffsetLeft = -340f,
-            OffsetRight = -40f,
-            OffsetTop = -190f,
-            OffsetBottom = -128f,
-            ZIndex = 100
-        };
-        button.Initialize("select snapshot", () => ToggleSelectionMode(screen));
-        SetButtonText(button, screen);
-        screen.AddChild(button);
-        return button;
-    }
-
-    private static void ToggleSelectionMode(NRunHistory screen)
-    {
-        RunHistory? history = AccessTools.Field(typeof(NRunHistory), "_history")?.GetValue(screen) as RunHistory;
-        if (history == null)
-        {
-            return;
-        }
-
-        if (!SelectionModeScreens.Add(screen))
-        {
-            SelectionModeScreens.Remove(screen);
-        }
-
-        NConfigButton button = GetOrCreateButton(screen);
-        UpdateButtonText(button, screen);
-        ApplyEntryState(screen, history);
-    }
-
-    private static void UpdateButtonText(NConfigButton button, NRunHistory screen)
-    {
-        SetButtonText(button, screen);
-    }
-
-    private static void SetButtonText(NConfigButton button, NRunHistory screen)
-    {
-        bool selecting = SelectionModeScreens.Contains(screen);
-        Label? label = button.GetNodeOrNull<Label>("Label");
-        if (label != null)
-        {
-            label.Text = selecting ? "cancel" : "select snapshot";
-        }
-
-        button.SetColor(Color.FromHtml(selecting ? "#9f2f2f" : NConfigButton.DefaultColor));
-    }
-
     private static void ApplyEntryState(NRunHistory screen, RunHistory history)
     {
-        bool selecting = SelectionModeScreens.Contains(screen);
         foreach (NMapPointHistoryEntry entry in EnumerateEntries(screen))
         {
-            (int actIndex, int mapPointIndex)? key = SnapshotStore.GetActAndIndexForFloor(history, entry.FloorNum);
-            bool hasSnapshot = key.HasValue && SnapshotStore.HasSnapshot(history.StartTime, key.Value.actIndex, key.Value.mapPointIndex);
-            entry.Modulate = selecting && !hasSnapshot ? new Color(0.35f, 0.35f, 0.35f, 0.45f) : Colors.White;
-            entry.MouseFilter = selecting && !hasSnapshot ? Control.MouseFilterEnum.Ignore : Control.MouseFilterEnum.Stop;
+            entry.Modulate = Colors.White;
+            entry.MouseFilter = Control.MouseFilterEnum.Stop;
         }
     }
 
     private static void OnEntryReleased(NMapPointHistoryEntry entry)
     {
+        TaskHelper.RunSafely(OnEntryReleasedAsync(entry));
+    }
+
+    private static async Task OnEntryReleasedAsync(NMapPointHistoryEntry entry)
+    {
         NRunHistory? screen = FindAncestor<NRunHistory>(entry);
-        if (screen == null || !SelectionModeScreens.Contains(screen))
+        if (screen == null || PopupActive)
         {
             return;
         }
@@ -119,34 +54,62 @@ public static class RunHistorySnapshotUi
         (int actIndex, int mapPointIndex)? key = SnapshotStore.GetActAndIndexForFloor(history, entry.FloorNum);
         if (!key.HasValue)
         {
+            await ShowNoSnapshotMessage();
             return;
         }
 
         SnapshotMetadata? snapshot = SnapshotStore.FindSnapshot(history.StartTime, key.Value.actIndex, key.Value.mapPointIndex);
         if (snapshot == null)
         {
+            await ShowNoSnapshotMessage();
             return;
         }
 
-        ShowRestoreConfirmation(screen, snapshot);
+        await ShowRestoreConfirmation(snapshot);
     }
 
-    private static void ShowRestoreConfirmation(NRunHistory screen, SnapshotMetadata snapshot)
+    private static async Task ShowRestoreConfirmation(SnapshotMetadata snapshot)
     {
-        TaskHelper.RunSafely(ShowRestoreConfirmationAsync(screen, snapshot));
-    }
-
-    private static async Task ShowRestoreConfirmationAsync(NRunHistory screen, SnapshotMetadata snapshot)
-    {
-        string body = SaveManagerHasCurrentRun()
-            ? "restore_snapshot.body_with_backup"
-            : "restore_snapshot.body";
-        bool confirmed = await SnapshotPopupUi.ShowConfirmation("restore_snapshot.header", body);
-        if (confirmed)
+        if (PopupActive)
         {
-            SnapshotReplayManager.RestoreSnapshotAndRefreshMenu(snapshot);
-            SelectionModeScreens.Remove(screen);
-            UpdateButtonText(GetOrCreateButton(screen), screen);
+            return;
+        }
+
+        PopupActive = true;
+        try
+        {
+            string body = SaveManagerHasCurrentRun()
+                ? "restore_snapshot.body_with_backup"
+                : "restore_snapshot.body";
+            bool confirmed = await SnapshotPopupUi.ShowConfirmation("restore_snapshot.header", body);
+            if (confirmed)
+            {
+                SnapshotReplayManager.RestoreSnapshotAndRefreshMenu(snapshot);
+            }
+        }
+        finally
+        {
+            PopupActive = false;
+        }
+    }
+
+    private static async Task ShowNoSnapshotMessage()
+    {
+        if (PopupActive)
+        {
+            return;
+        }
+
+        PopupActive = true;
+        try
+        {
+            await SnapshotPopupUi.ShowMessage(
+                "restore_snapshot.no_snapshot_header",
+                "restore_snapshot.no_snapshot_body");
+        }
+        finally
+        {
+            PopupActive = false;
         }
     }
 

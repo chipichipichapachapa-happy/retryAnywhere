@@ -5,5 +5,8 @@
   "restore_snapshot.restore": "Restore",
   "restore_snapshot.cancel": "Cancel",
   "restore_snapshot.end_snapshot_replay_header": "End snapshot replay",
-  "restore_snapshot.end_snapshot_replay_body": "Restore the run that was active before this snapshot replay?"
+  "restore_snapshot.end_snapshot_replay_body": "Restore the run that was active before this snapshot replay?",
+  "restore_snapshot.no_snapshot_header": "No snapshot",
+  "restore_snapshot.no_snapshot_body": "no snapshots",
+  "restore_snapshot.ok": "OK"
 }

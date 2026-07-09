@@ -5,6 +5,8 @@ namespace retryAnywhere.retryAnywhereCode;
 
 public static class SnapshotPopupUi
 {
+    private const string OkKey = "restore_snapshot.ok";
+
     public static Task<bool> ShowConfirmation(
         string headerKey,
         string bodyKey,
@@ -57,6 +59,61 @@ public static class SnapshotPopupUi
             if (!completed)
             {
                 confirmation.TrySetResult(false);
+            }
+        };
+        return confirmation.Task;
+    }
+
+    public static Task ShowMessage(
+        string headerKey,
+        string bodyKey,
+        string okKey = OkKey)
+    {
+        NGenericPopup? popup = NGenericPopup.Create();
+        if (popup == null || NModalContainer.Instance == null)
+        {
+            return Task.CompletedTask;
+        }
+
+        NModalContainer.Instance.Add(popup);
+        NVerticalPopup? verticalPopup = popup.GetNodeOrNull<NVerticalPopup>("VerticalPopup");
+        if (verticalPopup == null)
+        {
+            popup.QueueFree();
+            return Task.CompletedTask;
+        }
+
+        TaskCompletionSource confirmation = new();
+        verticalPopup.SetText(SnapshotLocalization.Get(headerKey), SnapshotLocalization.Get(bodyKey));
+        verticalPopup.YesButton.SetText(SnapshotLocalization.Get(okKey));
+        verticalPopup.HideNoButton();
+
+        bool completed = false;
+        void Complete()
+        {
+            if (completed)
+            {
+                return;
+            }
+
+            completed = true;
+            confirmation.TrySetResult();
+            if (NModalContainer.Instance != null)
+            {
+                NModalContainer.Instance.Clear();
+            }
+            else
+            {
+                popup.QueueFree();
+            }
+        }
+
+        verticalPopup.YesButton.Released += _ => Complete();
+        popup.TreeExited += () =>
+        {
+            if (!completed)
+            {
+                confirmation.TrySetResult();
             }
         };
         return confirmation.Task;
