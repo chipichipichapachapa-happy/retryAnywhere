@@ -1,0 +1,40 @@
+# Local/private workspace state
+.agents/
+.codex/
+.tools/
+.decompiled_sts2/
+Directory.Build.props
+local.props
+
+# IDE/editor state
+.idea/
+.vs/
+.vscode/
+*.user
+*.csproj.user
+*.sln.DotSettings
+*.sln.DotSettings.user
+
+# Godot generated/imported state
+.godot/
+.import/
+*.import
+*.translation
+/android/
+
+# .NET/Godot build outputs
+bin/
+obj/
+publish/
+packages/
+*.dll
+*.exe
+*.pdb
+*.pck
+*.zip
+
+# Runtime/test artifacts
+*.log
+saves/
+snapshots/
+backups/
