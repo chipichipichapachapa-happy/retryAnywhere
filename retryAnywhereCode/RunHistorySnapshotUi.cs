@@ -84,7 +84,7 @@ public static class RunHistorySnapshotUi
             bool confirmed = await SnapshotPopupUi.ShowConfirmation("restore_snapshot.header", body);
             if (confirmed)
             {
-                SnapshotReplayManager.RestoreSnapshotAndRefreshMenu(snapshot);
+                await SnapshotReplayManager.RestoreSnapshotAndStartRunAsync(snapshot);
             }
         }
         finally
