@@ -38,3 +38,7 @@ packages/
 saves/
 snapshots/
 backups/
+
+# steam upload artifacts
+*.vdf
+workshop_upload/

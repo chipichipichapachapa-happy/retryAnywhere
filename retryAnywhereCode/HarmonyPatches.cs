@@ -8,7 +8,6 @@ using MegaCrit.Sts2.Core.Multiplayer.Game;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Nodes.Screens.GameOverScreen;
 using MegaCrit.Sts2.Core.Nodes.Screens.RunHistoryScreen;
-using MegaCrit.Sts2.Core.Nodes.Screens.Settings;
 using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Runs.Metrics;
@@ -87,22 +86,6 @@ public static class SuppressDailyUploadForSnapshotReplayPatch
 
         __result = Task.CompletedTask;
         return false;
-    }
-}
-
-[HarmonyPatch(typeof(NSettingsScreen), "_Ready")]
-public static class SettingsSnapshotRestoreButtonPatch
-{
-    public static void Postfix(NSettingsScreen __instance)
-    {
-        try
-        {
-            SnapshotSettingsUi.Attach(__instance);
-        }
-        catch (Exception ex)
-        {
-            MainFile.Logger.Warn($"Failed to attach retryAnywhere settings UI: {ex}");
-        }
     }
 }
 
